@@ -2217,3 +2217,63 @@ input[type='range'] {
     max-width: 220px;
   }
 }
+
+/* docked coach (under the board) */
+.coach-dock {
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--tone, var(--border-2));
+  border-radius: 10px;
+  padding: 10px 12px;
+  min-height: 64px;
+  animation: dockIn 0.2s ease-out;
+}
+.coach-dock.idle,
+.coach-dock.pending {
+  display: flex;
+  align-items: center;
+}
+.coach-dock.is-bad {
+  background: color-mix(in srgb, var(--tone) 7%, var(--bg-2));
+}
+.coach-dock .coach-head {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+.coach-dock .coach-actions {
+  margin-left: auto;
+}
+.coach-dock .coach-text {
+  margin: 4px 0 0;
+}
+.coach-dock .coach-why {
+  margin: 8px 0 0;
+}
+/* leave room for the docked coach under the board */
+.stage.has-coach .board-wrap,
+.stage.has-coach .under-board {
+  max-width: min(640px, calc(100vh - 300px));
+}
+@keyframes dockIn {
+  from {
+    opacity: 0.4;
+  }
+}
+.sq-badge {
+  position: absolute;
+  z-index: 7;
+  transform: translate(-70%, -30%);
+  min-width: 22px;
+  height: 22px;
+  padding: 0 4px;
+  border-radius: 99px;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 800;
+  color: #0b1215;
+  background: var(--tone);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5), 0 0 0 2px #0f161b;
+  pointer-events: none;
+  animation: pop 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.4);
+}

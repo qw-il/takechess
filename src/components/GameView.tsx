@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Chess, type Color, type Square } from 'chess.js';
 import { Board, type Arrow, type MarkTone } from './Board';
 import { BotAvatar, UserAvatar } from './Avatar';
-import { Clock, CoachPopover, EvalBar, MoveList } from './GameParts';
+import { Clock, CoachCard, CoachIdle, EvalBar, MoveList } from './GameParts';
 import { useChessGame, type FinishedGame, type GameSetup, type GameResult } from '../lib/useChessGame';
 import { useStore } from '../state/store';
 import { useLive } from '../state/live';
@@ -120,6 +120,12 @@ export function GameView({ setup, onFinish, endInfo, badge, goalText, userEloLab
     return m;
   }, [viewing, shownMove, game.coachRec, setup.feedback, game.result]);
 
+  const qualityBadge = useMemo(() => {
+    const rec = viewing ? shownMove : game.coachRec;
+    if (!rec?.cls || !(setup.feedback || game.result)) return null;
+    return { square: rec.uci.slice(2, 4) as Square, cls: rec.cls };
+  }, [viewing, shownMove, game.coachRec, setup.feedback, game.result]);
+
   const arrows = useMemo(() => {
     const a: Arrow[] = [];
     const rec = game.coachRec;
@@ -171,7 +177,7 @@ export function GameView({ setup, onFinish, endInfo, badge, goalText, userEloLab
   );
 
   return (
-    <div className="stage">
+    <div className={`stage ${setup.feedback && !game.result ? 'has-coach' : ''}`}>
       <div className="players-bar">
         {topIsBot ? botBar : userBar}
         {topIsBot ? userBar : botBar}
@@ -192,14 +198,20 @@ export function GameView({ setup, onFinish, endInfo, badge, goalText, userEloLab
           captureFx={viewing ? null : game.fx.capture}
           shatter={viewing ? null : game.fx.shatter}
           marks={marks}
+          badge={qualityBadge}
           arrows={arrows}
           hintSquare={viewing ? null : game.hint}
           showCoords={settings.showCoordinates}
         >
-          {!viewing && game.coachRec && setup.feedback && !game.result && (
-            <CoachPopover
+          {game.result && endOpen && <EndCard result={game.result} info={endInfo} onClose={() => setEndOpen(false)} />}
+        </Board>
+      </div>
+
+      <div className="under-board">
+        {setup.feedback && !game.result && (
+          game.coachRec && !viewing ? (
+            <CoachCard
               rec={game.coachRec}
-              orientation={orientation}
               showWhy={game.showWhy}
               awaiting={game.awaiting}
               allowTakeback={setup.allowTakeback}
@@ -211,12 +223,10 @@ export function GameView({ setup, onFinish, endInfo, badge, goalText, userEloLab
                 setTimeout(() => game.showHint(), 30);
               }}
             />
-          )}
-          {game.result && endOpen && <EndCard result={game.result} info={endInfo} onClose={() => setEndOpen(false)} />}
-        </Board>
-      </div>
-
-      <div className="under-board">
+          ) : (
+            <CoachIdle text={viewing ? 'Browsing earlier moves — press “Back to game” to continue.' : 'Make a move — the coach will comment here.'} />
+          )
+        )}
         <div className="controls">
           <button className="btn icon" title="Flip board (F)" onClick={() => setOrientation((o) => (o === 'w' ? 'b' : 'w'))}>
             ⇅

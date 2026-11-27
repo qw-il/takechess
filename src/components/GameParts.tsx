@@ -1,8 +1,7 @@
 import { useEffect, useRef } from 'react';
-import type { Color, Square } from 'chess.js';
+import type { Color } from 'chess.js';
 import { CLASS_META, formatEval, winProb, type Eval } from '../lib/evaluation';
 import type { MoveRecord } from '../state/types';
-import { squareXY } from './Board';
 
 export function EvalBar({ evalWhite, orientation, hidden }: { evalWhite: Eval | null; orientation: Color; hidden?: boolean }) {
   const wp = evalWhite ? winProb(evalWhite) : 0.5;
@@ -29,9 +28,8 @@ export function ClassBadge({ cls, small }: { cls: MoveRecord['cls']; small?: boo
   );
 }
 
-export function CoachPopover({
+export function CoachCard({
   rec,
-  orientation,
   showWhy,
   awaiting,
   allowTakeback,
@@ -41,7 +39,6 @@ export function CoachPopover({
   onHint,
 }: {
   rec: MoveRecord;
-  orientation: Color;
   showWhy: boolean;
   awaiting: boolean;
   allowTakeback: boolean;
@@ -50,18 +47,11 @@ export function CoachPopover({
   onRetry: () => void;
   onHint: () => void;
 }) {
-  const to = rec.uci.slice(2, 4) as Square;
-  const { col, row } = squareXY(to, orientation);
-  const right = col <= 3;
-  const style: React.CSSProperties = {
-    top: `${Math.min(row, 5) * 12.5}%`,
-    ...(right ? { left: `${(col + 1) * 12.5 + 1}%` } : { right: `${(8 - col) * 12.5 + 1}%` }),
-  };
   if (!rec.cls) {
     return (
-      <div className="coach-pop pending" style={style}>
+      <div className="coach-dock pending">
         <div className="coach-head">
-          <span className="spinner" /> Coach is thinking…
+          <span className="spinner" /> Coach is looking at {rec.san}…
         </div>
       </div>
     );
@@ -69,12 +59,30 @@ export function CoachPopover({
   const meta = CLASS_META[rec.cls];
   const bad = rec.cls === 'mistake' || rec.cls === 'blunder';
   return (
-    <div className={`coach-pop tone-${meta.tone} ${right ? 'from-left' : 'from-right'}`} style={style} onPointerDown={(e) => e.stopPropagation()}>
+    <div className={`coach-dock tone-${meta.tone} ${bad ? 'is-bad' : ''}`}>
       <div className="coach-head">
         <span className={`cls-dot tone-${meta.tone}`}>{meta.icon}</span>
         <strong>{meta.label.toUpperCase()}</strong>
         <span className="muted">• {rec.san}</span>
-        {rec.evalText && <span className="coach-eval">{rec.evalText}</span>}
+        {rec.evalText && <span className="muted small">{rec.evalText}</span>}
+        <span className="coach-actions">
+          {bad && allowTakeback && awaiting ? (
+            <>
+              <button className="btn btn-primary sm" onClick={onRetry}>
+                ↺ Retry
+              </button>
+              <button className="btn sm" onClick={onHint}>
+                💡 Hint
+              </button>
+              <button className="btn sm" onClick={onNext}>
+                Keep move
+              </button>
+            </>
+          ) : null}
+          <button className="btn sm" onClick={onWhy}>
+            {showWhy ? 'Hide' : 'Why?'}
+          </button>
+        </span>
       </div>
       <p className="coach-text">{rec.explanation}</p>
       {showWhy && (
@@ -93,28 +101,6 @@ export function CoachPopover({
           )}
         </div>
       )}
-      <div className="coach-actions">
-        {bad && allowTakeback && awaiting ? (
-          <>
-            <button className="btn btn-primary sm" onClick={onRetry}>
-              ↺ Retry
-            </button>
-            <button className="btn sm" onClick={onHint}>
-              💡 Hint
-            </button>
-            <button className="btn sm" onClick={onNext}>
-              Keep move
-            </button>
-          </>
-        ) : (
-          <button className="btn btn-primary sm" onClick={onNext}>
-            Next Move
-          </button>
-        )}
-        <button className="btn sm" onClick={onWhy}>
-          {showWhy ? 'Hide' : 'Show why'}
-        </button>
-      </div>
     </div>
   );
 }
@@ -162,4 +148,13 @@ export function Clock({ ms, active }: { ms: number; active: boolean }) {
   const m = Math.floor(s / 60);
   const ss = String(s % 60).padStart(2, '0');
   return <span className={`clock ${active ? 'active' : ''} ${ms < 20000 ? 'low' : ''}`}>{`${m}:${ss}`}</span>;
+}
+
+/** Placeholder that keeps the coach slot's height stable before the first comment. */
+export function CoachIdle({ text }: { text: string }) {
+  return (
+    <div className="coach-dock idle">
+      <div className="coach-head muted">🎓 {text}</div>
+    </div>
+  );
 }

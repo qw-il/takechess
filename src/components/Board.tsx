@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess, type Square, type PieceSymbol, type Color } from 'chess.js';
 import { PieceIcon } from './Pieces';
+import { CLASS_META, type MoveClass } from '../lib/evaluation';
 
 export type MarkTone = 'last' | 'select' | 'gold' | 'red' | 'orange' | 'mint' | 'hint' | 'premove' | 'check';
 
@@ -22,6 +23,8 @@ export interface BoardProps {
   /** When set (and key changes), the piece on `to` slides in from `from`. */
   animate?: { from: Square; to: Square; key: string | number } | null;
   marks?: Partial<Record<Square, MarkTone>>;
+  /** Small move-quality badge pinned to a square's corner. */
+  badge?: { square: Square; cls: MoveClass } | null;
   arrows?: Arrow[];
   hintSquare?: Square | null;
   shatter?: { square: Square; color: Color; key: string | number } | null;
@@ -88,7 +91,7 @@ function legalTargets(fen: string, from: Square, asColor: Color, pre: boolean): 
 }
 
 export function Board(props: BoardProps) {
-  const { fen, orientation, movableColor, premoveColor, onMove, onPremove, premove, lastMove, animate, marks, arrows, hintSquare, shatter, captureFx, showCoords = true } = props;
+  const { fen, orientation, movableColor, premoveColor, onMove, onPremove, premove, lastMove, animate, marks, badge, arrows, hintSquare, shatter, captureFx, showCoords = true } = props;
   const chess = useMemo(() => {
     try {
       return new Chess(fen);
@@ -258,6 +261,16 @@ export function Board(props: BoardProps) {
             </div>
           );
         })}
+        {badge && (
+          <span
+            key={badge.square + badge.cls}
+            className={`sq-badge tone-${CLASS_META[badge.cls].tone}`}
+            title={CLASS_META[badge.cls].label}
+            style={{ left: `${(squareXY(badge.square, orientation).col + 1) * size}%`, top: `${squareXY(badge.square, orientation).row * size}%` }}
+          >
+            {CLASS_META[badge.cls].icon}
+          </span>
+        )}
         {arrows && arrows.length > 0 && <Arrows arrows={arrows} orientation={orientation} />}
         {captureFx && <Burst key={String(captureFx.key)} square={captureFx.square} orientation={orientation} />}
         {shatter && <Shatter key={String(shatter.key)} square={shatter.square} color={shatter.color} orientation={orientation} />}
