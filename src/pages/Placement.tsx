@@ -129,6 +129,9 @@ export function Placement() {
             <button className="btn btn-primary" onClick={() => navigate('/')}>
               Open my training dashboard
             </button>
+            <button className="btn" onClick={() => navigate('/course')}>
+              🎓 Start the course at my level
+            </button>
             <button className="btn" onClick={() => begin(est.elo)}>
               Redo placement
             </button>

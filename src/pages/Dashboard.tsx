@@ -1,3 +1,4 @@
+import { nextItem, overallProgress } from '../lib/courseProgress';
 import { useStore } from '../state/store';
 import { navigate } from '../lib/router';
 import { botForElo, tierLabel, CALIBRATION_BOT } from '../lib/bots';
@@ -10,6 +11,8 @@ import type { WeaknessTag } from '../lib/coach';
 export function Dashboard() {
   const s = useStore();
   const due = s.puzzles.filter((p) => p.due <= Date.now()).length;
+  const courseNext = nextItem(s.courseProgress ?? {}, s.elo, s.placed);
+  const courseOverall = overallProgress(s.courseProgress ?? {});
   const openingDue = Object.values(s.openingProgress ?? {}).filter((p) => p.due <= Date.now()).length;
   const tierId = tierIdFor(s.elo);
   const tier = TIERS.find((t) => t.id === tierId)!;
@@ -35,6 +38,9 @@ export function Dashboard() {
             <div className="row gap wrap">
               <button className="btn btn-primary big" onClick={() => navigate('/placement')}>
                 ▶ Start placement match
+              </button>
+              <button className="btn" onClick={() => navigate('/course')}>
+                🎓 Start the course from zero
               </button>
               <button className="btn" onClick={() => navigate('/play')}>
                 Just play a bot
@@ -109,6 +115,17 @@ export function Dashboard() {
             <div className="focus-callout">
               Biggest leak lately: <b>{TAG_LABEL[top[0]]}</b> ({top[1]} errors). Lessons below target it.
             </div>
+          )}
+          {courseNext && (
+            <button className="plan-row course-row" onClick={() => navigate(`/course/${courseNext.id}`)}>
+              <span>
+                <b>🎓 Chess Course · {courseNext.level.title}</b>
+                <div className="muted small">
+                  Next: {courseNext.title} · {courseOverall.pct}% of the course done
+                </div>
+              </span>
+              <span className="chip chip-mint">{courseOverall.done ? 'Continue' : 'Start'}</span>
+            </button>
           )}
           <button className="plan-row" onClick={() => navigate('/openings')}>
             <span>
