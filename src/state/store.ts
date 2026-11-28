@@ -7,6 +7,15 @@ const DAY = 24 * 60 * 60 * 1000;
 export const BOX_INTERVALS = [0, 1, 3, 7, 14, 30, 60];
 export const MASTERED_BOX = 5;
 
+export interface CourseItemProgress {
+  done: boolean;
+  /** Best score (correct first-try answers) and how many were graded. */
+  best: number;
+  total: number;
+  attempts: number;
+  at: number;
+}
+
 export interface OpeningLineProgress {
   /** Spaced-repetition box (0 = new / shaky, 5+ = mastered). */
   box: number;
@@ -27,6 +36,7 @@ interface AppState {
   settings: Settings;
   lessonProgress: Record<string, boolean>;
   openingProgress: Record<string, OpeningLineProgress>;
+  courseProgress: Record<string, CourseItemProgress>;
 
   setName(n: string): void;
   setSettings(s: Partial<Settings>): void;
@@ -38,6 +48,7 @@ interface AppState {
   reviewPuzzle(id: string, solved: boolean): void;
   markDrill(id: string): void;
   reviewOpeningLine(id: string, clean: boolean): void;
+  recordCourseItem(id: string, score: number, total: number, passed: boolean): void;
   resetAll(): void;
   importData(json: string): boolean;
 }
@@ -53,6 +64,7 @@ const initial = {
   settings: { sound: true, volume: 0.8, evalBar: true, mode: 'training', timeControl: 'none', showCoordinates: true } as Settings,
   lessonProgress: {} as Record<string, boolean>,
   openingProgress: {} as Record<string, OpeningLineProgress>,
+  courseProgress: {} as Record<string, CourseItemProgress>,
 };
 
 export const useStore = create<AppState>()(
@@ -92,6 +104,17 @@ export const useStore = create<AppState>()(
             };
           }),
         }),
+      recordCourseItem: (id, score, total, passed) => {
+        const prev = get().courseProgress[id];
+        const next: CourseItemProgress = {
+          done: passed || !!prev?.done,
+          best: Math.max(prev?.best ?? 0, score),
+          total,
+          attempts: (prev?.attempts ?? 0) + 1,
+          at: Date.now(),
+        };
+        set({ courseProgress: { ...get().courseProgress, [id]: next } });
+      },
       reviewOpeningLine: (id, clean) => {
         const prev = get().openingProgress[id] ?? { box: 0, due: 0, reps: 0, clean: 0 };
         const box = clean ? Math.min(BOX_INTERVALS.length - 1, prev.box + 1) : Math.max(0, prev.box - 1);
@@ -132,6 +155,7 @@ export const useStore = create<AppState>()(
         settings: s.settings,
         lessonProgress: s.lessonProgress,
         openingProgress: s.openingProgress,
+        courseProgress: s.courseProgress,
       }),
     },
   ),

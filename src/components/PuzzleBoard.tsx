@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Chess, type Color, type PieceSymbol, type Square } from 'chess.js';
 import { Board, type Arrow, type MarkTone } from './Board';
-import { analyze } from '../engine/engine';
+import { analyze, type EngineLine } from '../engine/engine';
 import { lineToWhiteEval, winProb } from '../lib/evaluation';
 import { uciToMove, uciToSan } from '../lib/coach';
 import { sfx } from '../lib/sound';
@@ -16,12 +16,18 @@ export interface PuzzleProps {
   /** Known best move (UCI), always accepted. */
   bestUci?: string;
   hint?: string;
+  /** Only the `accept` moves count (no engine) — for rules drills like "castle kingside". */
+  exactOnly?: boolean;
+  /** Extra text shown after a wrong attempt. */
+  wrongText?: string;
+  /** Hide the hint / solution buttons (tests). */
+  noHelp?: boolean;
   onDone: (r: { solved: boolean; firstTry: boolean }) => void;
 }
 
 type Status = 'idle' | 'checking' | 'correct' | 'wrong' | 'solved' | 'revealed';
 
-export function PuzzleBoard({ id, fen: startFen, solveMoves = 1, accept, bestUci, hint, onDone }: PuzzleProps) {
+export function PuzzleBoard({ id, fen: startFen, solveMoves = 1, accept, bestUci, hint, exactOnly, wrongText, noHelp, onDone }: PuzzleProps) {
   const [fen, setFen] = useState(startFen);
   const [status, setStatus] = useState<Status>('idle');
   const [msg, setMsg] = useState('');
@@ -48,8 +54,22 @@ export function PuzzleBoard({ id, fen: startFen, solveMoves = 1, accept, bestUci
     setHintSq(null);
     setShowHintText(false);
     failedRef.current = false;
-    analyze(startFen, { depth: 14, multipv: 3 });
+    if (!exactOnly) analyze(startFen, { depth: 14, multipv: 3 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, startFen]);
+
+  /** UCI of the first accepted SAN move (used for hints in exact mode). */
+  function acceptedUci(): string | null {
+    if (!accept?.length) return null;
+    for (const a of accept) {
+      try {
+        return new Chess(fen).move(a).lan;
+      } catch {
+        /* try next */
+      }
+    }
+    return null;
+  }
 
   async function onMove(from: Square, to: Square, promotion?: PieceSymbol): Promise<void> {
     const g = genRef.current;
@@ -73,9 +93,9 @@ export function PuzzleBoard({ id, fen: startFen, solveMoves = 1, accept, bestUci
     const isFirst = solvedCount === 0;
     if (isFirst && accept?.includes(mv.san.replace(/[+#]/g, ''))) ok = true;
     if (isFirst && bestUci && mv.lan === bestUci) ok = true;
-    const a = await analyze(before, { depth: 14, multipv: 3 });
+    const a = exactOnly ? { lines: [] as EngineLine[] } : await analyze(before, { depth: 14, multipv: 3 });
     if (g !== genRef.current) return;
-    if (!ok) {
+    if (!ok && !exactOnly) {
       if (c.isCheckmate()) ok = true;
       else if (a.lines[0]?.move === mv.lan) ok = true;
       else {
@@ -95,7 +115,7 @@ export function PuzzleBoard({ id, fen: startFen, solveMoves = 1, accept, bestUci
       sfx.bad();
       setStatus('wrong');
       setMarks({ [to]: 'red' });
-      setMsg(`${mv.san} isn’t it. Try again!`);
+      setMsg(`${mv.san} isn’t it. Try again!${wrongText ? ' ' + wrongText : ''}`);
       setTimeout(() => {
         if (g !== genRef.current) return;
         setFen(before);
@@ -138,9 +158,18 @@ export function PuzzleBoard({ id, fen: startFen, solveMoves = 1, accept, bestUci
     }, 450);
   }
 
-  async function reveal() {
+  async function solutionMove(): Promise<string | null> {
+    if (solvedCount === 0) {
+      const pre = acceptedUci() ?? bestUci;
+      if (pre) return pre;
+    }
+    if (exactOnly) return null;
     const a = await analyze(fen, { depth: 14, multipv: 1 });
-    const b = bestUci && solvedCount === 0 ? bestUci : a.lines[0]?.move;
+    return a.lines[0]?.move ?? null;
+  }
+
+  async function reveal() {
+    const b = await solutionMove();
     if (!b) return;
     failedRef.current = true;
     setArrows([{ from: b.slice(0, 2) as Square, to: b.slice(2, 4) as Square, color: '#4ade80' }]);
@@ -151,8 +180,7 @@ export function PuzzleBoard({ id, fen: startFen, solveMoves = 1, accept, bestUci
 
   async function showHint() {
     setShowHintText(true);
-    const a = await analyze(fen, { depth: 14, multipv: 1 });
-    const b = bestUci && solvedCount === 0 ? bestUci : a.lines[0]?.move;
+    const b = await solutionMove();
     if (b) setHintSq(b.slice(0, 2) as Square);
     failedRef.current = true;
   }
@@ -181,7 +209,7 @@ export function PuzzleBoard({ id, fen: startFen, solveMoves = 1, accept, bestUci
         />
       </div>
       <div className="row gap">
-        {!done && (
+        {!done && !noHelp && (
           <>
             <button className="btn sm" onClick={showHint}>
               💡 Hint

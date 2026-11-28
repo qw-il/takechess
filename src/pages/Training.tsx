@@ -13,7 +13,10 @@ export function Training() {
         <p className="muted">A structured curriculum grouped by rating tier. Your tier is highlighted — but every lesson is open.</p>
       </div>
       <div className="row gap wrap">
-        <button className="btn btn-primary" onClick={() => navigate('/openings')}>
+        <button className="btn btn-primary" onClick={() => navigate('/course')}>
+          🎓 Guided Chess Course
+        </button>
+        <button className="btn" onClick={() => navigate('/openings')}>
           ♞ Opening Trainer
         </button>
         <button className="btn" onClick={() => navigate('/sparring?tab=openings')}>
