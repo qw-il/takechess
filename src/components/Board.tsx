@@ -20,7 +20,7 @@ export interface BoardProps {
   premove?: { from: Square; to: Square } | null;
   onPremove?: (pm: { from: Square; to: Square; promotion?: PieceSymbol } | null) => void;
   lastMove?: { from: Square; to: Square } | null;
-  /** When set (and key changes), the piece on `to` slides in from `from`. */
+  /** @deprecated Moves are now animated automatically by diffing positions. */
   animate?: { from: Square; to: Square; key: string | number } | null;
   marks?: Partial<Record<Square, MarkTone>>;
   /** Small move-quality badge pinned to a square's corner. */
@@ -28,6 +28,7 @@ export interface BoardProps {
   arrows?: Arrow[];
   hintSquare?: Square | null;
   shatter?: { square: Square; color: Color; key: string | number } | null;
+  /** @deprecated Captures are detected automatically. */
   captureFx?: { square: Square; key: string | number } | null;
   showCoords?: boolean;
   children?: React.ReactNode;
@@ -91,7 +92,7 @@ function legalTargets(fen: string, from: Square, asColor: Color, pre: boolean): 
 }
 
 export function Board(props: BoardProps) {
-  const { fen, orientation, movableColor, premoveColor, onMove, onPremove, premove, lastMove, animate, marks, badge, arrows, hintSquare, shatter, captureFx, showCoords = true } = props;
+  const { fen, orientation, movableColor, premoveColor, onMove, onPremove, premove, lastMove, marks, badge, arrows, hintSquare, shatter, showCoords = true } = props;
   const chess = useMemo(() => {
     try {
       return new Chess(fen);
@@ -155,6 +156,20 @@ export function Board(props: BoardProps) {
     for (const row of chess.board()) for (const p of row) if (p) list.push({ sq: p.square, type: p.type, color: p.color });
     return list;
   }, [chess]);
+
+  // ── Position-diff animation: slide every moved piece (incl. castling rooks),
+  // fade out captured pieces, pop in promotions. Works for any fen change.
+  const prevPiecesRef = useRef<PieceInfo[] | null>(null);
+  const dropRef = useRef<{ from: Square; to: Square; at: number } | null>(null);
+  const transition = useMemo(() => {
+    const drop = dropRef.current && performance.now() - dropRef.current.at < 1500 ? dropRef.current : null;
+    return computeTransition(prevPiecesRef.current, pieces, drop);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pieces]);
+  useEffect(() => {
+    prevPiecesRef.current = pieces;
+    dropRef.current = null;
+  }, [pieces]);
 
   function pointToSquare(clientX: number, clientY: number): Square | null {
     const el = boardRef.current;
@@ -238,6 +253,7 @@ export function Board(props: BoardProps) {
     setDrag(null);
     const sq = pointToSquare(e.clientX, e.clientY);
     if (d.moved && sq && sq !== d.from) {
+      dropRef.current = { from: d.from, to: sq, at: performance.now() };
       attempt(d.from, sq);
       setSelected(null);
     } else if (!d.moved && downRef.current?.wasSelected) {
@@ -285,22 +301,36 @@ export function Board(props: BoardProps) {
         onContextMenu={(e) => e.preventDefault()}
       >
         {squares}
+        {transition.ghosts.map((g) => (
+          <div
+            key={`ghost-${transition.key}-${g.sq}`}
+            className="piece captured-ghost"
+            style={{ ...pos(g.sq), animationDelay: `${g.delay}ms` }}
+          >
+            <PieceIcon type={g.type} color={g.color} size="100%" />
+          </div>
+        ))}
         {pieces.map((p) => {
           const isDragging = drag?.from === p.sq && drag.moved;
           const shattered = shatter && shatter.square === p.sq;
+          const mv = transition.moves[p.sq];
+          const appear = transition.appear.includes(p.sq);
           let animStyle: React.CSSProperties = {};
-          let animKey = '';
-          if (animate && animate.to === p.sq) {
-            const a = squareXY(animate.from, orientation);
-            const b = squareXY(animate.to, orientation);
-            animStyle = { ['--dx' as string]: `${(a.col - b.col) * 100}%`, ['--dy' as string]: `${(a.row - b.row) * 100}%` };
-            animKey = String(animate.key);
+          if (mv) {
+            const a = squareXY(mv.from, orientation);
+            const b = squareXY(p.sq, orientation);
+            animStyle = {
+              ['--dx' as string]: `${(a.col - b.col) * 100}%`,
+              ['--dy' as string]: `${(a.row - b.row) * 100}%`,
+              ['--dur' as string]: `${mv.dur}ms`,
+            };
           }
+          const animated = mv || appear;
           return (
             <div
-              key={p.sq + p.color + p.type + animKey}
-              className={`piece ${animKey ? 'slide' : ''} ${isDragging ? 'ghosted' : ''} ${shattered ? 'shattered' : ''} ${selected === p.sq ? 'lifted' : ''}`}
-              style={{ ...pos(p.sq), ...animStyle }}
+              key={p.sq + p.color + p.type + (animated ? `-${transition.key}` : '')}
+              className={`piece ${mv ? 'slide' : ''} ${appear ? 'appear' : ''} ${isDragging ? 'ghosted' : ''} ${shattered ? 'shattered' : ''} ${selected === p.sq ? 'lifted' : ''} ${transition.dropped === p.sq ? 'dropped' : ''}`}
+              style={{ ...pos(p.sq), ...animStyle, ...(appear && mv ? { ['--appear-delay' as string]: `${mv.dur}ms` } : {}) }}
             >
               <PieceIcon type={p.type} color={p.color} size="100%" />
             </div>
@@ -325,7 +355,9 @@ export function Board(props: BoardProps) {
             className="user-arrows"
           />
         )}
-        {captureFx && <Burst key={String(captureFx.key)} square={captureFx.square} orientation={orientation} />}
+        {transition.bursts.map((bq) => (
+          <Burst key={`burst-${transition.key}-${bq.sq}`} square={bq.sq} orientation={orientation} delay={bq.delay} />
+        ))}
         {shatter && <Shatter key={String(shatter.key)} square={shatter.square} color={shatter.color} orientation={orientation} />}
         {promo && (
           <div className="promo" style={{ left: pos(promo.to).left }} onPointerDown={(e) => e.stopPropagation()}>
@@ -393,7 +425,7 @@ function Arrows({ arrows, circles = [], orientation, className = '' }: { arrows:
   );
 }
 
-function Burst({ square, orientation }: { square: Square; orientation: Color }) {
+function Burst({ square, orientation, delay = 0 }: { square: Square; orientation: Color; delay?: number }) {
   const { col, row } = squareXY(square, orientation);
   const parts = useMemo(
     () =>
@@ -406,9 +438,9 @@ function Burst({ square, orientation }: { square: Square; orientation: Color }) 
   );
   return (
     <div className="fx-burst" style={{ left: `${col * 12.5 + 6.25}%`, top: `${row * 12.5 + 6.25}%` }}>
-      <span className="ring" />
+      <span className="ring" style={{ animationDelay: `${delay}ms` }} />
       {parts.map((p, i) => (
-        <span key={i} className="spark" style={{ ['--dx' as string]: `${p.dx}%`, ['--dy' as string]: `${p.dy}%`, width: p.s, height: p.s, animationDelay: `${p.d}ms` } as React.CSSProperties} />
+        <span key={i} className="spark" style={{ ['--dx' as string]: `${p.dx}%`, ['--dy' as string]: `${p.dy}%`, width: p.s, height: p.s, animationDelay: `${delay + p.d}ms` } as React.CSSProperties} />
       ))}
     </div>
   );
@@ -470,4 +502,79 @@ function Shatter({ square, color, orientation }: { square: Square; color: Color;
       ))}
     </div>
   );
+}
+
+interface PieceInfo {
+  sq: Square;
+  type: PieceSymbol;
+  color: Color;
+}
+
+interface Transition {
+  key: number;
+  moves: Partial<Record<Square, { from: Square; dur: number }>>;
+  ghosts: (PieceInfo & { delay: number })[];
+  bursts: { sq: Square; delay: number }[];
+  appear: Square[];
+  dropped: Square | null;
+}
+
+let transitionSeq = 0;
+const EMPTY_TRANSITION: Transition = { key: 0, moves: {}, ghosts: [], bursts: [], appear: [], dropped: null };
+
+function sqDist(a: Square, b: Square) {
+  const df = FILES.indexOf(a[0]) - FILES.indexOf(b[0]);
+  const dr = Number(a[1]) - Number(b[1]);
+  return Math.hypot(df, dr);
+}
+
+function computeTransition(prev: PieceInfo[] | null, next: PieceInfo[], drop: { from: Square; to: Square } | null): Transition {
+  if (!prev) return EMPTY_TRANSITION;
+  const prevAt = new Map(prev.map((p) => [p.sq, p]));
+  const nextAt = new Map(next.map((p) => [p.sq, p]));
+  const same = (a?: PieceInfo, b?: PieceInfo) => !!a && !!b && a.type === b.type && a.color === b.color;
+  const departures = prev.filter((p) => !same(p, nextAt.get(p.sq)));
+  const arrivals = next.filter((p) => !same(p, prevAt.get(p.sq)));
+  if (!departures.length && !arrivals.length) return EMPTY_TRANSITION;
+
+  const used = new Set<Square>();
+  const moves: Transition['moves'] = {};
+  const appear: Square[] = [];
+  let maxDur = 0;
+  const durFor = (from: Square, to: Square) => Math.round(Math.min(340, 160 + sqDist(from, to) * 26));
+
+  for (const a of arrivals) {
+    let best: PieceInfo | null = null;
+    for (const d of departures) {
+      if (used.has(d.sq) || d.color !== a.color || d.type !== a.type) continue;
+      if (!best || sqDist(d.sq, a.sq) < sqDist(best.sq, a.sq)) best = d;
+    }
+    if (!best && a.type !== 'p') {
+      // Promotion: the new piece comes from a pawn of the same colour on the adjacent rank.
+      best = departures.find((d) => !used.has(d.sq) && d.color === a.color && d.type === 'p' && sqDist(d.sq, a.sq) < 1.5) ?? null;
+      if (best) appear.push(a.sq);
+    }
+    if (best) {
+      used.add(best.sq);
+      const dur = durFor(best.sq, a.sq);
+      maxDur = Math.max(maxDur, dur);
+      if (!(drop && drop.from === best.sq && drop.to === a.sq)) moves[a.sq] = { from: best.sq, dur };
+    } else appear.push(a.sq);
+  }
+  const captured = departures.filter((d) => !used.has(d.sq));
+  // Captured piece fades after the attacker is mostly there; dropped moves capture immediately.
+  const hitDelay = (sq: Square) => {
+    const m = moves[sq];
+    if (m) return Math.round(m.dur * 0.7);
+    return drop ? 0 : Math.round(maxDur * 0.7);
+  };
+  const ghosts = captured.map((c) => ({ ...c, delay: hitDelay(c.sq) }));
+  return {
+    key: ++transitionSeq,
+    moves,
+    ghosts,
+    bursts: captured.length <= 2 ? ghosts.map((g) => ({ sq: g.sq, delay: g.delay })) : [],
+    appear,
+    dropped: drop ? drop.to : null,
+  };
 }

@@ -194,8 +194,6 @@ export function GameView({ setup, onFinish, endInfo, badge, goalText, userEloLab
           premove={game.premove}
           onPremove={game.setPremove}
           lastMove={shownLast}
-          animate={viewing ? null : game.fx.animate}
-          captureFx={viewing ? null : game.fx.capture}
           shatter={viewing ? null : game.fx.shatter}
           marks={marks}
           badge={qualityBadge}
@@ -211,6 +209,7 @@ export function GameView({ setup, onFinish, endInfo, badge, goalText, userEloLab
         {setup.feedback && !game.result && (
           game.coachRec && !viewing ? (
             <CoachCard
+              key={`${game.coachRec.ply}-${game.coachRec.cls ?? 'pending'}`}
               rec={game.coachRec}
               showWhy={game.showWhy}
               awaiting={game.awaiting}
