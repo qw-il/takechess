@@ -20,11 +20,14 @@ import { PuzzleDeck } from './pages/PuzzleDeck';
 import { Stats } from './pages/Stats';
 import { Review } from './pages/Review';
 import { SettingsPage } from './pages/Settings';
+import { Openings } from './pages/Openings';
+import { OpeningCoursePage } from './pages/OpeningCourse';
 
 const NAV = [
   { id: '', label: 'Dashboard', icon: Icon.dashboard },
   { id: 'play', label: 'Play Bot', sub: 'ELO: 400 – 2500', icon: Icon.bot },
   { id: 'placement', label: 'Placement Game', icon: Icon.hourglass },
+  { id: 'openings', label: 'Opening Trainer', icon: Icon.knight },
   { id: 'training', label: 'Training & Lessons', icon: Icon.book },
   { id: 'puzzles', label: 'Blunder Review', icon: Icon.review },
   { id: 'stats', label: 'Progress Stats', icon: Icon.stats },
@@ -42,6 +45,7 @@ const CRUMBS: Record<string, string[]> = {
   stats: ['Progress', 'Progress Stats'],
   review: ['Progress', 'Game Review'],
   settings: ['Settings'],
+  openings: ['Chess Training', 'Opening Trainer'],
 };
 
 export default function App() {
@@ -80,6 +84,9 @@ export default function App() {
       break;
     case 'settings':
       page = <SettingsPage />;
+      break;
+    case 'openings':
+      page = route.path[1] ? <OpeningCoursePage id={route.path[1]} query={route.query} /> : <Openings />;
       break;
     default:
       page = <Dashboard />;

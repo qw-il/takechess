@@ -1,3 +1,5 @@
+import { COURSES } from './openingCourses';
+
 export interface Opening {
   id: string;
   name: string;
@@ -28,8 +30,10 @@ for (const o of OPENINGS) for (let i = 1; i <= o.moves.length; i++) BOOK.add(o.m
 // Common first moves that are book in any case.
 ['e4', 'd4', 'c4', 'Nf3', 'e4 e5', 'e4 c5', 'e4 e6', 'e4 c6', 'd4 d5', 'd4 Nf6', 'e4 e5 Nf3', 'e4 e5 Nf3 Nc6', 'd4 d5 c4', 'd4 Nf6 c4', 'Nf3 d5', 'Nf3 Nf6', 'c4 e5', 'c4 Nf6'].forEach((s) => BOOK.add(s));
 
+for (const c of COURSES) for (const l of c.lines) for (let i = 1; i <= l.moves.length; i++) BOOK.add(l.moves.slice(0, i).map((x) => x.san).join(' '));
+
 export function isBookLine(sanHistory: string[]): boolean {
-  return sanHistory.length <= 14 && BOOK.has(sanHistory.join(' '));
+  return sanHistory.length <= 24 && BOOK.has(sanHistory.join(' '));
 }
 
 export function detectOpening(sanHistory: string[]): Opening | null {

@@ -7,6 +7,15 @@ const DAY = 24 * 60 * 60 * 1000;
 export const BOX_INTERVALS = [0, 1, 3, 7, 14, 30, 60];
 export const MASTERED_BOX = 5;
 
+export interface OpeningLineProgress {
+  /** Spaced-repetition box (0 = new / shaky, 5+ = mastered). */
+  box: number;
+  due: number;
+  reps: number;
+  clean: number;
+  last?: number;
+}
+
 interface AppState {
   name: string;
   elo: number;
@@ -17,6 +26,7 @@ interface AppState {
   puzzles: Puzzle[];
   settings: Settings;
   lessonProgress: Record<string, boolean>;
+  openingProgress: Record<string, OpeningLineProgress>;
 
   setName(n: string): void;
   setSettings(s: Partial<Settings>): void;
@@ -27,6 +37,7 @@ interface AppState {
   addPuzzles(p: Puzzle[]): void;
   reviewPuzzle(id: string, solved: boolean): void;
   markDrill(id: string): void;
+  reviewOpeningLine(id: string, clean: boolean): void;
   resetAll(): void;
   importData(json: string): boolean;
 }
@@ -41,6 +52,7 @@ const initial = {
   puzzles: [] as Puzzle[],
   settings: { sound: true, evalBar: true, mode: 'training', timeControl: 'none', showCoordinates: true } as Settings,
   lessonProgress: {} as Record<string, boolean>,
+  openingProgress: {} as Record<string, OpeningLineProgress>,
 };
 
 export const useStore = create<AppState>()(
@@ -80,6 +92,18 @@ export const useStore = create<AppState>()(
             };
           }),
         }),
+      reviewOpeningLine: (id, clean) => {
+        const prev = get().openingProgress[id] ?? { box: 0, due: 0, reps: 0, clean: 0 };
+        const box = clean ? Math.min(BOX_INTERVALS.length - 1, prev.box + 1) : Math.max(0, prev.box - 1);
+        const next: OpeningLineProgress = {
+          box,
+          reps: prev.reps + 1,
+          clean: prev.clean + (clean ? 1 : 0),
+          last: Date.now(),
+          due: Date.now() + (clean ? BOX_INTERVALS[box] * DAY : 5 * 60 * 1000),
+        };
+        set({ openingProgress: { ...get().openingProgress, [id]: next } });
+      },
       markDrill: (id) => set({ lessonProgress: { ...get().lessonProgress, [id]: true } }),
       resetAll: () => set({ ...initial }),
       importData: (json) => {
@@ -107,6 +131,7 @@ export const useStore = create<AppState>()(
         puzzles: s.puzzles,
         settings: s.settings,
         lessonProgress: s.lessonProgress,
+        openingProgress: s.openingProgress,
       }),
     },
   ),

@@ -75,6 +75,12 @@ export const Icon = {
       <path d="M5 8.5h3.5a2 2 0 114 0H16v3.5a2 2 0 110 4V19.5H5z" />
     </svg>
   ),
+  knight: () => (
+    <svg viewBox="0 0 24 24" {...P}>
+      <path d="M7 20.5h11M8.5 20.5c-.5-3 1-5 3-6.5-2 0-3.5.5-4.5 1.5-1-1-1-2.5 0-4 1.5-2.5 3.5-5 6-5.5L14 4l1 1.5c3 1 4.5 4.5 4 9-.2 2.5-1 4.5-1.5 6" />
+      <circle cx="12.5" cy="8.5" r=".6" fill="currentColor" />
+    </svg>
+  ),
   swords: () => (
     <svg viewBox="0 0 24 24" {...P}>
       <path d="M4 4l9 9M20 4l-9 9M7 16l-3 3M17 16l3 3M6 13l5 5M18 13l-5 5" />

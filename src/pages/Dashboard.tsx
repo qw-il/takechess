@@ -10,6 +10,7 @@ import type { WeaknessTag } from '../lib/coach';
 export function Dashboard() {
   const s = useStore();
   const due = s.puzzles.filter((p) => p.due <= Date.now()).length;
+  const openingDue = Object.values(s.openingProgress ?? {}).filter((p) => p.due <= Date.now()).length;
   const tierId = tierIdFor(s.elo);
   const tier = TIERS.find((t) => t.id === tierId)!;
   const nextLessons = LESSONS.filter((l) => l.tier === tierId && l.drills.some((d) => !s.lessonProgress[d.id])).slice(0, 3);
@@ -109,6 +110,13 @@ export function Dashboard() {
               Biggest leak lately: <b>{TAG_LABEL[top[0]]}</b> ({top[1]} errors). Lessons below target it.
             </div>
           )}
+          <button className="plan-row" onClick={() => navigate('/openings')}>
+            <span>
+              <b>♞ Opening Trainer</b>
+              <div className="muted small">Learn and drill your repertoire with spaced repetition</div>
+            </span>
+            <span className={`chip ${openingDue ? 'chip-mint' : ''}`}>{openingDue ? `${openingDue} due` : 'open'}</span>
+          </button>
           {nextLessons.length === 0 && <p className="muted small">You’ve completed every lesson in this tier — try the next tier or sparring!</p>}
           {nextLessons.map((l) => (
             <button key={l.id} className="plan-row" onClick={() => navigate(`/lesson/${l.id}`)}>

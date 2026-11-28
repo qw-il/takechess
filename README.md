@@ -19,6 +19,10 @@ npm run build      # static build in dist/ (deploy anywhere; uses relative paths
 - **Takeback & Retry** (Training Mode): after a mistake or blunder the bot waits. You can retry, take a hint that highlights the piece to move, or keep your move.
 - **Training vs Rated**: Rated Match hides feedback and the eval bar, disables takebacks, offers clocks (10+0, 5+3, 15+10), and changes your ELO.
 - **Mistake-to-Puzzle deck**: every mistake and blunder (including ones you retried) becomes a puzzle. Reviews follow a Leitner spaced-repetition schedule (1/3/7/14/30/60 days).
+- **Opening Trainer**: 9 annotated opening courses (Italian, London, Queen's Gambit and Ruy Lopez as White; Scandinavian, Caro-Kann, French, Najdorf and King's Indian as Black). Together they have 23 lines, with key ideas and pitfalls for each opening.
+  - *Learn*: step through a line with a note on every move.
+  - *Practice*: play your side from memory while the bot plays book replies. Hints come in stages, and wrong moves are explained. Lines are scheduled with spaced repetition ("Smart review" picks due and weak lines).
+  - *Play it out*: continue from the end of a line against a bot.
 - **Curriculum**: lessons for each tier (Beginner → Pro) with engine-checked "find the move" drills and play-it-out drills (ladder mate, K+Q, opposition, Philidor, Lucena, Q vs R, IQP, outposts, prophylaxis…).
 - **Opening & endgame sparring**: start from 12 opening tabiyas, 6 theoretical endgames, or any custom FEN, against a bot of any strength.
 - **Post-game review**: accuracy, a clickable eval graph, Key Moments (largest win-probability swings), a move-quality table, and PGN copy/download.
