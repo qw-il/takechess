@@ -2594,7 +2594,7 @@ input[type='range'] {
 }
 .page,
 .page-game {
-  animation: pageIn 0.28s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  animation: pageIn 0.28s cubic-bezier(0.2, 0.8, 0.3, 1) backwards; /* no lingering transform: it would break position:fixed */
 }
 @keyframes pageIn {
   from {

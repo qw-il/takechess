@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Chess, type Square, type PieceSymbol, type Color } from 'chess.js';
 import { PieceIcon } from './Pieces';
 import { CLASS_META, type MoveClass } from '../lib/evaluation';
@@ -35,6 +36,8 @@ export interface BoardProps {
 }
 
 const FILES = 'abcdefgh';
+/** Pixels the pointer must travel before a press becomes a drag (keeps slightly shaky clicks as clicks). */
+const DRAG_THRESHOLD = 8;
 
 export function squareXY(sq: Square, orientation: Color): { col: number; row: number } {
   const f = FILES.indexOf(sq[0]);
@@ -239,7 +242,7 @@ export function Board(props: BoardProps) {
     }
     if (!drag) return;
     const d = downRef.current;
-    const moved = drag.moved || (!!d && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 5);
+    const moved = drag.moved || (!!d && Math.hypot(e.clientX - d.x, e.clientY - d.y) > DRAG_THRESHOLD);
     setDrag({ ...drag, x: e.clientX, y: e.clientY, moved });
   }
 
@@ -298,6 +301,11 @@ export function Board(props: BoardProps) {
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
+        onPointerCancel={() => {
+          setDrag(null);
+          setDrawing(null);
+          downRef.current = null;
+        }}
         onContextMenu={(e) => e.preventDefault()}
       >
         {squares}
@@ -382,11 +390,15 @@ export function Board(props: BoardProps) {
         )}
         {props.children}
       </div>
-      {drag && drag.moved && (
-        <div className="drag-ghost" style={{ left: drag.x, top: drag.y, width: (boardRef.current?.clientWidth ?? 480) / 8, height: (boardRef.current?.clientWidth ?? 480) / 8 }}>
-          <PieceIcon type={drag.type} color={drag.color} size="100%" />
-        </div>
-      )}
+      {drag &&
+        drag.moved &&
+        createPortal(
+          // Rendered on <body> so ancestor transforms (page/card animations) can't offset it from the cursor.
+          <div className="drag-ghost" style={{ left: drag.x, top: drag.y, width: (boardRef.current?.clientWidth ?? 480) / 8, height: (boardRef.current?.clientWidth ?? 480) / 8 }}>
+            <PieceIcon type={drag.type} color={drag.color} size="100%" />
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

@@ -61,8 +61,7 @@ export function PuzzleBoard({ id, fen: startFen, solveMoves = 1, accept, bestUci
     } catch {
       return;
     }
-    if (mv.captured) sfx.capture();
-    else sfx.move();
+    sfx.forMove(mv);
     setFen(mv.after);
     setLastMove({ from, to });
     setArrows([]);
@@ -129,7 +128,7 @@ export function PuzzleBoard({ id, fen: startFen, solveMoves = 1, accept, bestUci
       if (g !== genRef.current) return;
       const c2 = new Chess(mv.after);
       const rm = c2.move(uciToMove(r));
-      rm.captured ? sfx.capture() : sfx.move();
+      sfx.forMove(rm);
       setFen(rm.after);
       setLastMove({ from: rm.from, to: rm.to });
       setMarks({});

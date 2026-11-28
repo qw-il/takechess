@@ -138,7 +138,7 @@ function Learn({ course, lineId, onPractice }: { course: OpeningCourse; lineId: 
           const before = lineFen(sans.slice(0, p));
           try {
             const mv = new Chess(before).move(sans[p]);
-            mv.captured ? sfx.capture() : sfx.move();
+            sfx.forMove(mv);
           } catch {
             /* ignore */
           }
@@ -378,7 +378,7 @@ function Practice({ course, lineId, onPlay, onLearn }: { course: OpeningCourse; 
       const san = preferred.moves[hist.length].san;
       try {
         const mv = new Chess(fen).move(san);
-        mv.captured ? sfx.capture() : sfx.move();
+        sfx.forMove(mv);
       } catch {
         /* ignore */
       }
@@ -415,7 +415,7 @@ function Practice({ course, lineId, onPlay, onLearn }: { course: OpeningCourse; 
     const exp = expectedMoves();
     const hit = exp.find((e) => e.san === mv.san);
     if (hit) {
-      mv.captured ? sfx.capture() : sfx.move();
+      sfx.forMove(mv);
       const note = hit.line.moves[hist.length].note;
       if (hit.line.id !== target.id) setTarget(hit.line);
       setHist((h) => [...h, mv.san]);

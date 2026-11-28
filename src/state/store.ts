@@ -50,7 +50,7 @@ const initial = {
   eloHistory: [] as EloPoint[],
   games: [] as GameRecord[],
   puzzles: [] as Puzzle[],
-  settings: { sound: true, evalBar: true, mode: 'training', timeControl: 'none', showCoordinates: true } as Settings,
+  settings: { sound: true, volume: 0.8, evalBar: true, mode: 'training', timeControl: 'none', showCoordinates: true } as Settings,
   lessonProgress: {} as Record<string, boolean>,
   openingProgress: {} as Record<string, OpeningLineProgress>,
 };

@@ -154,7 +154,7 @@ export function useChessGame(setup: GameSetup, onFinish?: (g: FinishedGame) => v
     setBotThinking(false);
     setAwaiting(false);
     genRef.current++;
-    sfx.gameEnd();
+    setTimeout(() => sfx.gameEnd(r.userResult), r.reason === 'Checkmate' ? 900 : 150);
     // Defer so the classification of the final move (tracked right after it is played) is included.
     setTimeout(() => {
       Promise.allSettled([...pendingRef.current]).then(() => {
@@ -225,9 +225,7 @@ export function useChessGame(setup: GameSetup, onFinish?: (g: FinishedGame) => v
     setMoves((m) => [...m, rec]);
     const key = Date.now();
     setFx((f) => ({ ...f, animate: byUser ? null : { from: mv.from, to: mv.to, key }, capture: mv.captured ? { square: mv.to, key } : f.capture }));
-    if (full.inCheck()) sfx.check();
-    else if (mv.captured) sfx.capture();
-    else sfx.move();
+    sfx.forMove(mv);
     checkGameOver(full, mv.color);
     return rec;
   }

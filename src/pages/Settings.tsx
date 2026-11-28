@@ -1,3 +1,4 @@
+import { sfx } from '../lib/sound';
 import { useRef, useState } from 'react';
 import { useStore } from '../state/store';
 
@@ -45,6 +46,25 @@ export function SettingsPage() {
           </div>
         </div>
         <Toggle label="Sound effects" on={s.settings.sound} set={(v) => s.setSettings({ sound: v })} />
+        {s.settings.sound && (
+          <div className="form-row">
+            <label>Volume</label>
+            <div className="row gap">
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.05}
+                value={s.settings.volume ?? 0.8}
+                onChange={(e) => s.setSettings({ volume: Number(e.target.value) })}
+                onPointerUp={() => sfx.capture()}
+              />
+              <button className="btn sm" onClick={() => sfx.move()}>
+                ▶ Test
+              </button>
+            </div>
+          </div>
+        )}
         <Toggle label="Evaluation bar (training)" on={s.settings.evalBar} set={(v) => s.setSettings({ evalBar: v })} />
         <Toggle label="Board coordinates" on={s.settings.showCoordinates} set={(v) => s.setSettings({ showCoordinates: v })} />
       </div>
