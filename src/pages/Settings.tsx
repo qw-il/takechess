@@ -1,4 +1,4 @@
-import { sfx } from '../lib/sound';
+import { sfx, SOUND_THEMES, previewTheme } from '../lib/sound';
 import { useRef, useState } from 'react';
 import { useStore } from '../state/store';
 
@@ -62,6 +62,34 @@ export function SettingsPage() {
               <button className="btn sm" onClick={() => sfx.move()}>
                 ▶ Test
               </button>
+            </div>
+          </div>
+        )}
+        {s.settings.sound && (
+          <div className="theme-picker">
+            <label className="muted small">Sound theme</label>
+            <div className="theme-grid">
+              {SOUND_THEMES.map((t) => {
+                const on = (s.settings.soundTheme ?? 'wood') === t.id;
+                return (
+                  <div key={t.id} className={`theme-card ${on ? 'on' : ''}`} onClick={() => s.setSettings({ soundTheme: t.id })}>
+                    <div className="row gap" style={{ justifyContent: 'space-between' }}>
+                      <b>{t.name}</b>
+                      {on && <span className="chip chip-mint">Selected</span>}
+                    </div>
+                    <span className="muted small">{t.desc}</span>
+                    <button
+                      className="btn sm"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        previewTheme(t.id);
+                      }}
+                    >
+                      ▶ Listen
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}

@@ -3002,3 +3002,35 @@ input[type='range'] {
     text-align: center;
   }
 }
+
+/* sound theme picker */
+.theme-picker {
+  margin: 10px 0;
+}
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px;
+  margin-top: 6px;
+}
+.theme-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px;
+  cursor: pointer;
+}
+.theme-card:hover {
+  border-color: var(--border-2);
+}
+.theme-card.on {
+  border-color: var(--teal);
+  box-shadow: 0 0 12px rgba(94, 234, 212, 0.15);
+}
+.settings {
+  max-width: 720px;
+}
