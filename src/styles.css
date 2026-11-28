@@ -2661,3 +2661,14 @@ input[type='range'] {
     transition-duration: 1ms !important;
   }
 }
+
+/* a piece reappearing (undo / takeback / stepping back): quiet fade-in, no flash */
+.piece.restore {
+  animation: restore 220ms ease-out backwards;
+}
+@keyframes restore {
+  from {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+}

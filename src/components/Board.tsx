@@ -315,6 +315,7 @@ export function Board(props: BoardProps) {
           const shattered = shatter && shatter.square === p.sq;
           const mv = transition.moves[p.sq];
           const appear = transition.appear.includes(p.sq);
+          const restored = transition.restore.includes(p.sq);
           let animStyle: React.CSSProperties = {};
           if (mv) {
             const a = squareXY(mv.from, orientation);
@@ -325,11 +326,11 @@ export function Board(props: BoardProps) {
               ['--dur' as string]: `${mv.dur}ms`,
             };
           }
-          const animated = mv || appear;
+          const animated = mv || appear || restored;
           return (
             <div
               key={p.sq + p.color + p.type + (animated ? `-${transition.key}` : '')}
-              className={`piece ${mv ? 'slide' : ''} ${appear ? 'appear' : ''} ${isDragging ? 'ghosted' : ''} ${shattered ? 'shattered' : ''} ${selected === p.sq ? 'lifted' : ''} ${transition.dropped === p.sq ? 'dropped' : ''}`}
+              className={`piece ${mv ? 'slide' : ''} ${appear ? 'appear' : ''} ${restored ? 'restore' : ''} ${isDragging ? 'ghosted' : ''} ${shattered ? 'shattered' : ''} ${selected === p.sq ? 'lifted' : ''} ${transition.dropped === p.sq ? 'dropped' : ''}`}
               style={{ ...pos(p.sq), ...animStyle, ...(appear && mv ? { ['--appear-delay' as string]: `${mv.dur}ms` } : {}) }}
             >
               <PieceIcon type={p.type} color={p.color} size="100%" />
@@ -516,11 +517,12 @@ interface Transition {
   ghosts: (PieceInfo & { delay: number })[];
   bursts: { sq: Square; delay: number }[];
   appear: Square[];
+  restore: Square[];
   dropped: Square | null;
 }
 
 let transitionSeq = 0;
-const EMPTY_TRANSITION: Transition = { key: 0, moves: {}, ghosts: [], bursts: [], appear: [], dropped: null };
+const EMPTY_TRANSITION: Transition = { key: 0, moves: {}, ghosts: [], bursts: [], appear: [], restore: [], dropped: null };
 
 function sqDist(a: Square, b: Square) {
   const df = FILES.indexOf(a[0]) - FILES.indexOf(b[0]);
@@ -540,6 +542,7 @@ function computeTransition(prev: PieceInfo[] | null, next: PieceInfo[], drop: { 
   const used = new Set<Square>();
   const moves: Transition['moves'] = {};
   const appear: Square[] = [];
+  const restore: Square[] = [];
   let maxDur = 0;
   const durFor = (from: Square, to: Square) => Math.round(Math.min(340, 160 + sqDist(from, to) * 26));
 
@@ -559,7 +562,7 @@ function computeTransition(prev: PieceInfo[] | null, next: PieceInfo[], drop: { 
       const dur = durFor(best.sq, a.sq);
       maxDur = Math.max(maxDur, dur);
       if (!(drop && drop.from === best.sq && drop.to === a.sq)) moves[a.sq] = { from: best.sq, dur };
-    } else appear.push(a.sq);
+    } else restore.push(a.sq); // a piece coming back (takeback, undone move, stepping back in history)
   }
   const captured = departures.filter((d) => !used.has(d.sq));
   // Captured piece fades after the attacker is mostly there; dropped moves capture immediately.
@@ -575,6 +578,7 @@ function computeTransition(prev: PieceInfo[] | null, next: PieceInfo[], drop: { 
     ghosts,
     bursts: captured.length <= 2 ? ghosts.map((g) => ({ sq: g.sq, delay: g.delay })) : [],
     appear,
+    restore,
     dropped: drop ? drop.to : null,
   };
 }
