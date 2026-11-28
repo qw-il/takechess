@@ -2474,3 +2474,17 @@ input[type='range'] {
     flex-direction: column;
   }
 }
+
+.draw-tip {
+  width: 100%;
+  order: 10;
+  cursor: help;
+}
+.user-arrows {
+  z-index: 5;
+}
+@media (hover: none) {
+  .draw-tip {
+    display: none;
+  }
+}

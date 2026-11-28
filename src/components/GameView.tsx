@@ -265,6 +265,9 @@ export function GameView({ setup, onFinish, endInfo, badge, goalText, userEloLab
             )
           )}
           {game.premove && <span className="chip">premove set · right-click to cancel</span>}
+          <span className="muted small draw-tip" title="Hold Shift for red, Alt for blue, Shift+Alt for yellow. Left-click the board to clear.">
+            Right-click &amp; drag to draw arrows
+          </span>
         </div>
         <MoveList moves={game.moves} viewPly={viewing ? viewPly : null} onSelect={(p) => setViewPly(p === game.moves.length - 1 ? null : p)} showClasses={setup.feedback || !!game.result} startColor={setup.startFen.split(' ')[1] as Color} startPly={Number(setup.startFen.split(' ')[5] ?? 1) - 1} />
       </div>

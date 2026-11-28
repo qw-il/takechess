@@ -12,7 +12,7 @@ npm run build      # static build in dist/ (deploy anywhere; uses relative paths
 
 ## Features
 
-- **Interactive board**: drag-and-drop and click-to-move, legal-move dots, premoves (right-click cancels), promotion picker, flip (`F`), and history browsing (`←`/`→`). Includes a custom chunky cel-shaded piece set, glow highlights, capture bursts, and a king that shatters into shards on checkmate.
+- **Interactive board**: drag-and-drop and click-to-move, legal-move dots, right-click-and-drag planning arrows and right-click circles (hold Shift for red, Alt for blue, Shift+Alt for yellow; left-click clears), premoves (right-click cancels), promotion picker, flip (`F`), and history browsing (`←`/`→`). Includes a custom chunky cel-shaded piece set, glow highlights, capture bursts, and a king that shatters into shards on checkmate.
 - **22 human-like bots** (400–2500 in 100-point steps), each with a persona and play style. Below 1800, bots sample from Stockfish's MultiPV candidates at a shallow, rating-scaled depth with a rating-dependent softmax temperature. Their mistakes are plausible moves, not random blunders. From 1800 up they use `UCI_LimitStrength`/`UCI_Elo`.
 - **ELO placement**: 1–3 games against Arthur, an adaptive calibration bot that re-tunes its strength every 3 moves based on your accuracy and blunders. You get an estimated rating plus opening/middlegame/endgame accuracy and your most common error type.
 - **Live coaching**: every move is classified (Brilliant, Great, Best, Good, Book, Inaccuracy, Mistake, Blunder) using win-probability loss. A coach popover anchored to the move explains why in plain English (hanging pieces, forks, missed captures and mates, development, king safety). "Show why" draws the best line and the refutation.

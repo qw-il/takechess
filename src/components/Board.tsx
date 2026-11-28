@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Chess, type Square, type PieceSymbol, type Color } from 'chess.js';
 import { PieceIcon } from './Pieces';
 import { CLASS_META, type MoveClass } from '../lib/evaluation';
@@ -104,11 +104,41 @@ export function Board(props: BoardProps) {
   const [drag, setDrag] = useState<{ from: Square; x: number; y: number; type: PieceSymbol; color: Color; moved: boolean } | null>(null);
   const [promo, setPromo] = useState<{ from: Square; to: Square; color: Color; pre: boolean } | null>(null);
   const downRef = useRef<{ x: number; y: number; sq: Square; wasSelected: boolean } | null>(null);
+  // Right-click planning annotations (arrows and circles), cleared when the position changes.
+  const [drawn, setDrawn] = useState<{ arrows: Arrow[]; circles: { square: Square; color: string }[] }>({ arrows: [], circles: [] });
+  const [drawing, setDrawing] = useState<{ from: Square; to: Square; color: string } | null>(null);
 
   useEffect(() => {
     setSelected(null);
     setPromo(null);
+    setDrawn({ arrows: [], circles: [] });
+    setDrawing(null);
   }, [fen]);
+
+  function drawColor(e: React.PointerEvent) {
+    if (e.shiftKey && e.altKey) return DRAW_COLORS.yellow;
+    if (e.shiftKey) return DRAW_COLORS.red;
+    if (e.altKey) return DRAW_COLORS.blue;
+    return DRAW_COLORS.green;
+  }
+
+  function finishDrawing(to: Square | null) {
+    const d = drawing;
+    setDrawing(null);
+    if (!d || !to) return;
+    setDrawn((cur) => {
+      if (to === d.from) {
+        const exists = cur.circles.find((c) => c.square === to);
+        const circles = cur.circles.filter((c) => c.square !== to);
+        if (!exists || exists.color !== d.color) circles.push({ square: to, color: d.color });
+        return { ...cur, circles };
+      }
+      const exists = cur.arrows.find((a) => a.from === d.from && a.to === to);
+      const arrows = cur.arrows.filter((a) => !(a.from === d.from && a.to === to));
+      if (!exists || exists.color !== d.color) arrows.push({ from: d.from, to, color: d.color });
+      return { ...cur, arrows };
+    });
+  }
 
   const turn = chess.turn();
   const canMoveColor: Color | null = movableColor && turn === movableColor ? movableColor : null;
@@ -158,11 +188,17 @@ export function Board(props: BoardProps) {
     if (e.button === 2) {
       setSelected(null);
       onPremove?.(null);
+      const from = pointToSquare(e.clientX, e.clientY);
+      if (from) {
+        setDrawing({ from, to: from, color: drawColor(e) });
+        (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+      }
       return;
     }
     if (promo) return;
     const sq = pointToSquare(e.clientX, e.clientY);
     if (!sq) return;
+    if (drawn.arrows.length || drawn.circles.length) setDrawn({ arrows: [], circles: [] });
     const piece = chess.get(sq);
     if (selected && sq !== selected && targets.includes(sq)) {
       attempt(selected, sq);
@@ -181,6 +217,11 @@ export function Board(props: BoardProps) {
   }
 
   function onPointerMove(e: React.PointerEvent) {
+    if (drawing) {
+      const sq = pointToSquare(e.clientX, e.clientY);
+      if (sq && sq !== drawing.to) setDrawing({ ...drawing, to: sq });
+      return;
+    }
     if (!drag) return;
     const d = downRef.current;
     const moved = drag.moved || (!!d && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 5);
@@ -188,6 +229,10 @@ export function Board(props: BoardProps) {
   }
 
   function onPointerUp(e: React.PointerEvent) {
+    if (drawing) {
+      finishDrawing(pointToSquare(e.clientX, e.clientY));
+      return;
+    }
     if (!drag) return;
     const d = drag;
     setDrag(null);
@@ -272,6 +317,14 @@ export function Board(props: BoardProps) {
           </span>
         )}
         {arrows && arrows.length > 0 && <Arrows arrows={arrows} orientation={orientation} />}
+        {(drawn.arrows.length > 0 || drawn.circles.length > 0 || (drawing && drawing.to !== drawing.from)) && (
+          <Arrows
+            arrows={drawing && drawing.to !== drawing.from ? [...drawn.arrows, { from: drawing.from, to: drawing.to, color: drawing.color }] : drawn.arrows}
+            circles={drawn.circles}
+            orientation={orientation}
+            className="user-arrows"
+          />
+        )}
         {captureFx && <Burst key={String(captureFx.key)} square={captureFx.square} orientation={orientation} />}
         {shatter && <Shatter key={String(shatter.key)} square={shatter.square} color={shatter.color} orientation={orientation} />}
         {promo && (
@@ -310,12 +363,19 @@ function center(sq: Square, orientation: Color) {
   return { x: col * 100 + 50, y: row * 100 + 50 };
 }
 
-function Arrows({ arrows, orientation }: { arrows: Arrow[]; orientation: Color }) {
+export const DRAW_COLORS = { green: '#4ade80', red: '#f87171', blue: '#38bdf8', yellow: '#fbbf24' };
+
+function Arrows({ arrows, circles = [], orientation, className = '' }: { arrows: Arrow[]; circles?: { square: Square; color: string }[]; orientation: Color; className?: string }) {
+  const uid = useId().replace(/:/g, '');
   return (
-    <svg className="arrows" viewBox="0 0 800 800">
+    <svg className={`arrows ${className}`} viewBox="0 0 800 800">
+      {circles.map((c) => {
+        const p = center(c.square, orientation);
+        return <circle key={c.square} cx={p.x} cy={p.y} r="44" fill="none" stroke={c.color} strokeWidth="7" opacity="0.85" />;
+      })}
       <defs>
         {arrows.map((a, i) => (
-          <marker key={i} id={`ah-${i}`} markerWidth="4" markerHeight="4" refX="2.2" refY="2" orient="auto">
+          <marker key={i} id={`ah-${uid}-${i}`} markerWidth="4" markerHeight="4" refX="2.2" refY="2" orient="auto">
             <path d="M0,0 L4,2 L0,4 Z" fill={a.color} />
           </marker>
         ))}
@@ -327,7 +387,7 @@ function Arrows({ arrows, orientation }: { arrows: Arrow[]; orientation: Color }
         const dy = p2.y - p1.y;
         const len = Math.hypot(dx, dy) || 1;
         const end = { x: p2.x - (dx / len) * 28, y: p2.y - (dy / len) * 28 };
-        return <line key={i} x1={p1.x} y1={p1.y} x2={end.x} y2={end.y} stroke={a.color} strokeWidth="16" strokeLinecap="round" markerEnd={`url(#ah-${i})`} opacity="0.85" />;
+        return <line key={i} x1={p1.x} y1={p1.y} x2={end.x} y2={end.y} stroke={a.color} strokeWidth="16" strokeLinecap="round" markerEnd={`url(#ah-${uid}-${i})`} opacity="0.85" />;
       })}
     </svg>
   );
