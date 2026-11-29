@@ -3034,3 +3034,42 @@ input[type='range'] {
 .settings {
   max-width: 720px;
 }
+
+/* AI coach line */
+.ai-line {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, rgba(167, 139, 250, 0.1), rgba(56, 189, 248, 0.06));
+  border: 1px solid rgba(167, 139, 250, 0.3);
+  font-size: 13px;
+  line-height: 1.5;
+  animation: dockIn 0.25s ease-out both;
+}
+.ai-badge {
+  display: inline-block;
+  margin-right: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #c4b5fd;
+}
+.ai-caret {
+  display: inline-block;
+  width: 7px;
+  height: 13px;
+  margin-left: 2px;
+  background: #c4b5fd;
+  vertical-align: -2px;
+  animation: pulse 0.8s steps(2) infinite;
+}
+.ai-error {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--text-2);
+}
+.ai-ask {
+  margin-top: 8px;
+}

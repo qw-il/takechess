@@ -16,6 +16,11 @@ npm run build      # static build in dist/ (deploy anywhere; uses relative paths
 - **22 human-like bots** (400–2500 in 100-point steps), each with a persona and play style. Below 1800, bots sample from Stockfish's MultiPV candidates at a shallow, rating-scaled depth with a rating-dependent softmax temperature. Their mistakes are plausible moves, not random blunders. From 1800 up they use `UCI_LimitStrength`/`UCI_Elo`.
 - **ELO placement**: 1–3 games against Arthur, an adaptive calibration bot that re-tunes its strength every 3 moves based on your accuracy and blunders. You get an estimated rating plus opening/middlegame/endgame accuracy and your most common error type.
 - **Live coaching**: every move is classified (Brilliant, Great, Best, Good, Book, Inaccuracy, Mistake, Blunder) using win-probability loss. A coach popover anchored to the move explains why in plain English (hanging pieces, forks, missed captures and mates, development, king safety). "Show why" draws the best line and the refutation.
+- **AI coach (optional, Claude)**: add your Anthropic API key in Settings. In training, sparring and drill games, Claude then comments on each move in plain English: what it does, whether it was good or bad, and how it may affect the game.
+  - Stockfish decides the verdict; Claude only explains it, using the engine's facts.
+  - A comment that mentions a move outside the analysis is hidden.
+  - Model choice: Claude Opus 5.5 (default), Sonnet 5.5 or Haiku 5.5. Mode: "every move" or "key moves only".
+  - The key is stored only in your browser (not in backups) and sent only to the Anthropic API. Server-side refusal fallback is enabled for Opus and Sonnet.
 - **Takeback & Retry** (Training Mode): after a mistake or blunder the bot waits. You can retry, take a hint that highlights the piece to move, or keep your move.
 - **Training vs Rated**: Rated Match hides feedback and the eval bar, disables takebacks, offers clocks (10+0, 5+3, 15+10), and changes your ELO.
 - **Mistake-to-Puzzle deck**: every mistake and blunder (including ones you retried) becomes a puzzle. Reviews follow a Leitner spaced-repetition schedule (1/3/7/14/30/60 days).

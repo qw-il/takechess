@@ -1,5 +1,6 @@
 import { sfx, SOUND_THEMES, previewTheme } from '../lib/sound';
 import { useRef, useState } from 'react';
+import { AI_MODELS, DEFAULT_AI_MODEL, getApiKey, setApiKey, testAiKey, AiCoachError } from '../lib/aiCoach';
 import { useStore } from '../state/store';
 
 export function SettingsPage() {
@@ -96,6 +97,7 @@ export function SettingsPage() {
         <Toggle label="Evaluation bar (training)" on={s.settings.evalBar} set={(v) => s.setSettings({ evalBar: v })} />
         <Toggle label="Board coordinates" on={s.settings.showCoordinates} set={(v) => s.setSettings({ showCoordinates: v })} />
       </div>
+      <AiCoachSettings />
       <div className="card settings">
         <div className="card-title">Data</div>
         <p className="muted small">Everything is stored locally in your browser. Export a backup to move it to another device.</p>
@@ -146,6 +148,110 @@ function Toggle({ label, on, set }: { label: string; on: boolean; set: (v: boole
       <button className={`toggle ${on ? 'on' : ''}`} onClick={() => set(!on)} aria-pressed={on}>
         <span />
       </button>
+    </div>
+  );
+}
+
+function AiCoachSettings() {
+  const ai = useStore((s) => s.settings.aiCoach) ?? { enabled: false, model: DEFAULT_AI_MODEL, mode: 'every' as const };
+  const setSettings = useStore((s) => s.setSettings);
+  const [keyDraft, setKeyDraft] = useState('');
+  const [hasKey, setHasKey] = useState(!!getApiKey());
+  const [status, setStatus] = useState<{ ok: boolean; msg: string } | null>(null);
+  const [testing, setTesting] = useState(false);
+  const update = (p: Partial<typeof ai>) => setSettings({ aiCoach: { ...ai, ...p } });
+
+  async function test() {
+    setTesting(true);
+    setStatus(null);
+    try {
+      await testAiKey(ai.model);
+      setStatus({ ok: true, msg: 'Key works — the AI coach is ready.' });
+    } catch (e) {
+      setStatus({ ok: false, msg: e instanceof AiCoachError ? e.message : 'Test failed.' });
+    } finally {
+      setTesting(false);
+    }
+  }
+
+  return (
+    <div className="card settings">
+      <div className="card-title">✨ AI coach (Claude)</div>
+      <p className="muted small">
+        In training, practice and sparring games, Claude explains each move in plain English: what it does, whether it was good or bad, and how it may affect the game.
+        Stockfish still decides the verdict; Claude only explains it, and any comment that mentions a move outside the engine’s analysis is hidden.
+      </p>
+      <Toggle label="Turn on the AI coach" on={ai.enabled} set={(v) => update({ enabled: v })} />
+      <div className="form-row">
+        <label>Anthropic API key</label>
+        {hasKey ? (
+          <div className="row gap">
+            <span className="chip chip-mint">Saved in this browser</span>
+            <button
+              className="btn sm danger"
+              onClick={() => {
+                setApiKey('');
+                setHasKey(false);
+                setStatus(null);
+              }}
+            >
+              Remove
+            </button>
+          </div>
+        ) : (
+          <div className="row gap">
+            <input type="password" placeholder="sk-ant-…" value={keyDraft} onChange={(e) => setKeyDraft(e.target.value)} autoComplete="off" spellCheck={false} />
+            <button
+              className="btn sm btn-primary"
+              disabled={!keyDraft.trim()}
+              onClick={() => {
+                setApiKey(keyDraft);
+                setKeyDraft('');
+                setHasKey(true);
+                if (!ai.enabled) update({ enabled: true });
+              }}
+            >
+              Save
+            </button>
+          </div>
+        )}
+      </div>
+      <p className="muted small">
+        Get a key at console.anthropic.com. It is stored only in this browser (not in backups) and sent only to the Anthropic API. Usage is billed to your Anthropic
+        account. Don’t save it on a shared computer.
+      </p>
+      <div className="theme-picker">
+        <label className="muted small">Model</label>
+        <div className="theme-grid">
+          {AI_MODELS.map((m) => (
+            <div key={m.id} className={`theme-card ${ai.model === m.id ? 'on' : ''}`} onClick={() => update({ model: m.id })}>
+              <div className="row gap" style={{ justifyContent: 'space-between' }}>
+                <b>{m.name}</b>
+                {ai.model === m.id && <span className="chip chip-mint">Selected</span>}
+              </div>
+              <span className="muted small">{m.note}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="form-row">
+        <label>Comment on</label>
+        <div className="seg">
+          <button className={ai.mode === 'every' ? 'on' : ''} onClick={() => update({ mode: 'every' })}>
+            Every move
+          </button>
+          <button className={ai.mode === 'key' ? 'on' : ''} onClick={() => update({ mode: 'key' })}>
+            Key moves only
+          </button>
+        </div>
+      </div>
+      <p className="muted small">“Key moves only” comments automatically on great moves and mistakes; other moves get an “Ask the AI coach” button.</p>
+      <div className="row gap">
+        <button className="btn sm" disabled={!hasKey || testing} onClick={test}>
+          {testing ? 'Testing…' : 'Test key & model'}
+        </button>
+        {status && <span className={status.ok ? 'mint small' : 'red small'}>{status.msg}</span>}
+      </div>
     </div>
   );
 }
