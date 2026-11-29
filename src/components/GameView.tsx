@@ -3,6 +3,7 @@ import { Chess, type Color, type Square } from 'chess.js';
 import { Board, type Arrow, type MarkTone } from './Board';
 import { BotAvatar, UserAvatar } from './Avatar';
 import { Clock, CoachCard, CoachIdle, EvalBar, MoveList } from './GameParts';
+import { AiCoachLine } from './AiCoachLine';
 import { useChessGame, type FinishedGame, type GameSetup, type GameResult } from '../lib/useChessGame';
 import { useStore } from '../state/store';
 import { useLive } from '../state/live';
@@ -221,6 +222,7 @@ export function GameView({ setup, onFinish, endInfo, badge, goalText, userEloLab
                 game.takeback();
                 setTimeout(() => game.showHint(), 30);
               }}
+              extra={<AiCoachLine rec={game.coachRec} userColor={setup.userColor} />}
             />
           ) : (
             <CoachIdle text={viewing ? 'Browsing earlier moves — press “Back to game” to continue.' : 'Make a move — the coach will comment here.'} />

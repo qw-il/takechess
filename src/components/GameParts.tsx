@@ -37,6 +37,7 @@ export function CoachCard({
   onWhy,
   onRetry,
   onHint,
+  extra,
 }: {
   rec: MoveRecord;
   showWhy: boolean;
@@ -46,6 +47,7 @@ export function CoachCard({
   onWhy: () => void;
   onRetry: () => void;
   onHint: () => void;
+  extra?: React.ReactNode;
 }) {
   if (!rec.cls) {
     return (
@@ -85,6 +87,7 @@ export function CoachCard({
         </span>
       </div>
       <p className="coach-text">{rec.explanation}</p>
+      {extra}
       {showWhy && (
         <div className="coach-why">
           {rec.bestSan && rec.bestSan !== rec.san && (
