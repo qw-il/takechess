@@ -87,7 +87,7 @@ export interface Settings {
   volume?: number;
   soundTheme?: 'wood' | 'felt' | 'marble' | 'arcade' | 'soft';
   /** AI coach (Claude). The API key itself is stored separately, never in this object. */
-  aiCoach?: { enabled: boolean; model: string; mode: 'every' | 'key' };
+  aiCoach?: { enabled: boolean; provider?: 'anthropic' | 'openai'; model: string; openaiModel?: string; mode: 'every' | 'key' };
   evalBar: boolean;
   mode: 'training' | 'rated';
   timeControl: 'none' | '10+0' | '5+3' | '15+10';

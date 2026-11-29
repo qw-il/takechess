@@ -4,10 +4,19 @@
  * explains. Any move Claude mentions that isn't in the provided lines or legal
  * in the position causes the comment to be discarded.
  *
- * Runs in the browser with the user's own API key (stored only in this
- * browser's localStorage, sent only to the Anthropic API).
+ * Two providers: Anthropic (Claude) and OpenAI (GPT). Runs in the browser with
+ * the user's own API key, stored only in this browser's localStorage and sent
+ * only to that provider's API.
  */
+
+export type AiProvider = 'anthropic' | 'openai';
+
+export const AI_PROVIDERS: { id: AiProvider; name: string; keyHint: string; console: string }[] = [
+  { id: 'anthropic', name: 'Claude (Anthropic)', keyHint: 'sk-ant-…', console: 'console.anthropic.com' },
+  { id: 'openai', name: 'GPT (OpenAI)', keyHint: 'sk-…', console: 'platform.openai.com' },
+];
 import Anthropic from '@anthropic-ai/sdk';
+import OpenAI from 'openai';
 import { Chess } from 'chess.js';
 import { CLASS_META } from './evaluation';
 import type { MoveRecord } from '../state/types';
@@ -27,37 +36,69 @@ export const AI_MODELS: AiModelOption[] = [
 ];
 export const DEFAULT_AI_MODEL = AI_MODELS[0].id;
 
-const KEY_STORAGE = 'chess-ascent:anthropic-key';
+const KEY_STORAGE: Record<AiProvider, string> = {
+  anthropic: 'chess-ascent:anthropic-key',
+  openai: 'chess-ascent:openai-key',
+};
 
-export function getApiKey(): string {
+export function getApiKey(provider: AiProvider = 'anthropic'): string {
   try {
-    return localStorage.getItem(KEY_STORAGE) ?? '';
+    return localStorage.getItem(KEY_STORAGE[provider]) ?? '';
   } catch {
     return '';
   }
 }
 
-export function setApiKey(key: string) {
+export function setApiKey(provider: AiProvider, key: string) {
   try {
-    if (key) localStorage.setItem(KEY_STORAGE, key.trim());
-    else localStorage.removeItem(KEY_STORAGE);
+    if (key) localStorage.setItem(KEY_STORAGE[provider], key.trim());
+    else localStorage.removeItem(KEY_STORAGE[provider]);
   } catch {
     /* storage unavailable */
   }
-  client = null;
+  anthropicClient = null;
+  openaiClient = null;
 }
 
-let client: Anthropic | null = null;
-let clientKey = '';
-function getClient(): Anthropic | null {
-  const key = getApiKey();
+// The keys belong to the user and live only in their browser, hence the browser flags.
+let anthropicClient: Anthropic | null = null;
+let anthropicKey = '';
+function getAnthropic(): Anthropic | null {
+  const key = getApiKey('anthropic');
   if (!key) return null;
-  if (!client || clientKey !== key) {
-    // The key belongs to the user and lives only in their browser.
-    client = new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true, maxRetries: 1 });
-    clientKey = key;
+  if (!anthropicClient || anthropicKey !== key) {
+    anthropicClient = new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true, maxRetries: 1 });
+    anthropicKey = key;
   }
-  return client;
+  return anthropicClient;
+}
+
+let openaiClient: OpenAI | null = null;
+let openaiKey = '';
+function getOpenAI(): OpenAI | null {
+  const key = getApiKey('openai');
+  if (!key) return null;
+  if (!openaiClient || openaiKey !== key) {
+    openaiClient = new OpenAI({ apiKey: key, dangerouslyAllowBrowser: true, maxRetries: 1 });
+    openaiKey = key;
+  }
+  return openaiClient;
+}
+
+/** Chat-capable GPT models this key can use, newest first. */
+export async function listOpenAiModels(): Promise<string[]> {
+  const c = getOpenAI();
+  if (!c) throw new AiCoachError('No OpenAI key saved.', 'no-key');
+  try {
+    const all: { id: string; created: number }[] = [];
+    for await (const m of c.models.list()) all.push({ id: m.id, created: m.created });
+    return all
+      .filter((m) => /^(gpt-|o\d|chatgpt)/.test(m.id) && !/(audio|realtime|transcribe|tts|image|search|embedding|moderation|instruct|codex)/.test(m.id))
+      .sort((a, b) => b.created - a.created)
+      .map((m) => m.id);
+  } catch (e) {
+    throw mapOpenAiError(e, 'models');
+  }
 }
 
 const SYSTEM = `You are a warm, encouraging chess coach inside a training app. The student has just played a move in a practice game against a computer opponent, and you comment on it.
@@ -140,18 +181,34 @@ export class AiCoachError extends Error {
 
 const cache = new Map<string, string>();
 
+export interface AiChoice {
+  provider: AiProvider;
+  model: string;
+}
+
 /** Stream a coach comment for a move. `onText` receives the text so far. */
-export async function streamMoveComment(input: AiCoachInput, model: string, onText: (text: string) => void, signal?: AbortSignal): Promise<string> {
-  const key = `${model}|${input.rec.fenBefore}|${input.rec.uci}`;
+export async function streamMoveComment(input: AiCoachInput, choice: AiChoice, onText: (text: string) => void, signal?: AbortSignal): Promise<string> {
+  const key = `${choice.provider}|${choice.model}|${input.rec.fenBefore}|${input.rec.uci}`;
   const hit = cache.get(key);
   if (hit) {
     onText(hit);
     return hit;
   }
-  const c = getClient();
+  const raw = choice.provider === 'openai' ? await streamOpenAi(input, choice.model, onText, signal) : await streamAnthropic(input, choice.model, onText, signal);
+  const text = raw.trim();
+  const invented = findInventedMoves(text, input.rec);
+  if (invented.length) {
+    console.warn('[ai-coach] discarded comment mentioning moves not in the analysis:', invented);
+    throw new AiCoachError('The AI comment referenced a move that isn’t in the analysis, so it was hidden.', 'invalid');
+  }
+  cache.set(key, text);
+  return text;
+}
+
+async function streamAnthropic(input: AiCoachInput, model: string, onText: (text: string) => void, signal?: AbortSignal): Promise<string> {
+  const c = getAnthropic();
   if (!c) throw new AiCoachError('Add your Anthropic API key in Settings to turn on the AI coach.', 'no-key');
   const opt = AI_MODELS.find((m) => m.id === model) ?? AI_MODELS[0];
-
   let text = '';
   try {
     const stream = c.beta.messages.stream(
@@ -179,30 +236,81 @@ export async function streamMoveComment(input: AiCoachInput, model: string, onTe
     if (e instanceof AiCoachError) throw e;
     if (e instanceof Anthropic.APIUserAbortError) throw e;
     if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError)
-      throw new AiCoachError('Your API key was rejected. Check it in Settings.', 'auth');
+      throw new AiCoachError('Your Anthropic API key was rejected. Check it in Settings.', 'auth');
     if (e instanceof Anthropic.NotFoundError) throw new AiCoachError(`${opt.name} isn't available for this API key. Pick another model in Settings.`, 'model');
     if (e instanceof Anthropic.RateLimitError) throw new AiCoachError('The AI coach is rate-limited right now. Try again in a moment.', 'rate');
     if (e instanceof Anthropic.APIConnectionError) throw new AiCoachError('Couldn’t reach the AI service. Check your connection.', 'network');
     if (e instanceof Anthropic.APIError) throw new AiCoachError(`AI coach error (${e.status ?? 'unknown'}).`, 'other');
     throw e;
   }
+  return text;
+}
 
-  text = text.trim();
-  const invented = findInventedMoves(text, input.rec);
-  if (invented.length) {
-    console.warn('[ai-coach] discarded comment mentioning moves not in the analysis:', invented);
-    throw new AiCoachError('The AI comment referenced a move that isn’t in the analysis, so it was hidden.', 'invalid');
+function mapOpenAiError(e: unknown, what: 'models' | 'chat', model?: string): unknown {
+  if (e instanceof AiCoachError || e instanceof OpenAI.APIUserAbortError) return e;
+  if (e instanceof OpenAI.AuthenticationError || e instanceof OpenAI.PermissionDeniedError) return new AiCoachError('Your OpenAI API key was rejected. Check it in Settings.', 'auth');
+  if (e instanceof OpenAI.NotFoundError) return new AiCoachError(what === 'models' ? 'Couldn’t list models for this key.' : `${model} isn't available for this API key. Pick another model in Settings.`, 'model');
+  if (e instanceof OpenAI.RateLimitError) return new AiCoachError('OpenAI is rate-limiting this key (or it has no credit). Try again later.', 'rate');
+  if (e instanceof OpenAI.BadRequestError) return new AiCoachError(`OpenAI rejected the request for ${model ?? 'this model'} — try another model.`, 'model');
+  if (e instanceof OpenAI.APIConnectionError) return new AiCoachError('Couldn’t reach the OpenAI API. Check your connection.', 'network');
+  if (e instanceof OpenAI.APIError) return new AiCoachError(`OpenAI error (${e.status ?? 'unknown'}).`, 'other');
+  return e;
+}
+
+async function streamOpenAi(input: AiCoachInput, model: string, onText: (text: string) => void, signal?: AbortSignal): Promise<string> {
+  const c = getOpenAI();
+  if (!c) throw new AiCoachError('Add your OpenAI API key in Settings to turn on the AI coach.', 'no-key');
+  if (!model) throw new AiCoachError('Choose a GPT model in Settings.', 'model');
+  let text = '';
+  try {
+    const stream = await c.chat.completions.create(
+      {
+        model,
+        stream: true,
+        // Room for reasoning models' hidden reasoning plus the short answer.
+        max_completion_tokens: 4000,
+        messages: [
+          { role: 'system', content: SYSTEM },
+          { role: 'user', content: buildFacts(input) },
+        ],
+      },
+      { signal },
+    );
+    let finish: string | null = null;
+    for await (const chunk of stream) {
+      const choice = chunk.choices[0];
+      const delta = choice?.delta?.content;
+      if (delta) {
+        text += delta;
+        onText(text);
+      }
+      if (choice?.finish_reason) finish = choice.finish_reason;
+    }
+    if (finish === 'content_filter') throw new AiCoachError('The AI coach declined to comment on this move.', 'refusal');
+    if (!text.trim()) throw new AiCoachError('The model returned an empty comment — try another model.', 'model');
+  } catch (e) {
+    throw mapOpenAiError(e, 'chat', model);
   }
-  cache.set(key, text);
   return text;
 }
 
 /** Minimal request to check a key + model. */
-export async function testAiKey(model: string): Promise<void> {
-  const c = getClient();
-  if (!c) throw new AiCoachError('No API key saved.', 'no-key');
+export async function testAiKey(choice: AiChoice): Promise<void> {
+  if (choice.provider === 'openai') {
+    const c = getOpenAI();
+    if (!c) throw new AiCoachError('No OpenAI key saved.', 'no-key');
+    if (!choice.model) throw new AiCoachError('Choose a GPT model first.', 'model');
+    try {
+      await c.chat.completions.create({ model: choice.model, max_completion_tokens: 2000, messages: [{ role: 'user', content: 'Reply with the single word: ready' }] });
+    } catch (e) {
+      throw mapOpenAiError(e, 'chat', choice.model);
+    }
+    return;
+  }
+  const c = getAnthropic();
+  if (!c) throw new AiCoachError('No Anthropic key saved.', 'no-key');
   try {
-    await c.messages.create({ model, max_tokens: 256, output_config: { effort: 'low' }, messages: [{ role: 'user', content: 'Reply with the single word: ready' }] });
+    await c.messages.create({ model: choice.model, max_tokens: 256, output_config: { effort: 'low' }, messages: [{ role: 'user', content: 'Reply with the single word: ready' }] });
   } catch (e) {
     if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) throw new AiCoachError('The API key was rejected.', 'auth');
     if (e instanceof Anthropic.NotFoundError) throw new AiCoachError('This model isn’t available for this key.', 'model');

@@ -17,7 +17,8 @@ export function AiCoachLine({ rec, userColor }: { rec: MoveRecord; userColor: 'w
   const abortRef = useRef<AbortController | null>(null);
 
   const enabled = !!ai?.enabled;
-  const model = ai?.model ?? DEFAULT_AI_MODEL;
+  const provider = ai?.provider ?? 'anthropic';
+  const model = provider === 'openai' ? ai?.openaiModel ?? '' : ai?.model ?? DEFAULT_AI_MODEL;
   const auto = enabled && rec.cls && (ai?.mode !== 'key' || KEY_CLASSES.has(rec.cls));
   const shouldRun = enabled && !!rec.cls && (auto || requested);
 
@@ -28,7 +29,7 @@ export function AiCoachLine({ rec, userColor }: { rec: MoveRecord; userColor: 'w
     setText('');
     setError(null);
     setState('loading');
-    streamMoveComment({ rec, userColor, rating }, model, setText, ctl.signal)
+    streamMoveComment({ rec, userColor, rating }, { provider, model }, setText, ctl.signal)
       .then((t) => {
         setText(t);
         setState('done');
@@ -41,10 +42,11 @@ export function AiCoachLine({ rec, userColor }: { rec: MoveRecord; userColor: 'w
     return () => ctl.abort();
     // rec identity changes per move; model change re-asks
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rec.fenBefore, rec.uci, rec.cls, shouldRun, model]);
+  }, [rec.fenBefore, rec.uci, rec.cls, shouldRun, provider, model]);
 
   if (!enabled) return null;
   const modelName = AI_MODELS.find((m) => m.id === model)?.name ?? model;
+  const label = provider === 'openai' ? 'AI coach · GPT' : 'AI coach';
 
   if (!shouldRun) {
     return (
@@ -70,7 +72,7 @@ export function AiCoachLine({ rec, userColor }: { rec: MoveRecord; userColor: 'w
 
   return (
     <div className="ai-line" title={`AI coach · ${modelName} · grounded in Stockfish analysis`}>
-      <span className="ai-badge">✨ AI coach</span>
+      <span className="ai-badge">✨ {label}</span>
       {text ? <span className="ai-text">{text}</span> : <span className="muted">thinking about your move…</span>}
       {state === 'loading' && text && <span className="ai-caret" />}
     </div>

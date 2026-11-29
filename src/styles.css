@@ -3073,3 +3073,13 @@ input[type='range'] {
 .ai-ask {
   margin-top: 8px;
 }
+
+.select {
+  background: var(--bg-1);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 6px 10px;
+  border-radius: 8px;
+  font: inherit;
+  max-width: 260px;
+}

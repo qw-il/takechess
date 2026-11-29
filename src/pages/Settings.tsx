@@ -1,6 +1,6 @@
 import { sfx, SOUND_THEMES, previewTheme } from '../lib/sound';
-import { useRef, useState } from 'react';
-import { AI_MODELS, DEFAULT_AI_MODEL, getApiKey, setApiKey, testAiKey, AiCoachError } from '../lib/aiCoach';
+import { useEffect, useRef, useState } from 'react';
+import { AI_MODELS, AI_PROVIDERS, DEFAULT_AI_MODEL, getApiKey, setApiKey, testAiKey, listOpenAiModels, AiCoachError, type AiProvider } from '../lib/aiCoach';
 import { useStore } from '../state/store';
 
 export function SettingsPage() {
@@ -153,19 +153,45 @@ function Toggle({ label, on, set }: { label: string; on: boolean; set: (v: boole
 }
 
 function AiCoachSettings() {
-  const ai = useStore((s) => s.settings.aiCoach) ?? { enabled: false, model: DEFAULT_AI_MODEL, mode: 'every' as const };
+  const ai = useStore((s) => s.settings.aiCoach) ?? { enabled: false, provider: 'anthropic' as const, model: DEFAULT_AI_MODEL, mode: 'every' as const };
   const setSettings = useStore((s) => s.setSettings);
+  const provider: AiProvider = ai.provider ?? 'anthropic';
+  const prov = AI_PROVIDERS.find((p) => p.id === provider)!;
   const [keyDraft, setKeyDraft] = useState('');
-  const [hasKey, setHasKey] = useState(!!getApiKey());
+  const [keys, setKeys] = useState({ anthropic: !!getApiKey('anthropic'), openai: !!getApiKey('openai') });
   const [status, setStatus] = useState<{ ok: boolean; msg: string } | null>(null);
   const [testing, setTesting] = useState(false);
+  const [gptModels, setGptModels] = useState<string[] | null>(null);
+  const [loadingModels, setLoadingModels] = useState(false);
   const update = (p: Partial<typeof ai>) => setSettings({ aiCoach: { ...ai, ...p } });
+  const hasKey = keys[provider];
+  const model = provider === 'openai' ? ai.openaiModel ?? '' : ai.model;
+
+  async function loadGptModels() {
+    setLoadingModels(true);
+    setStatus(null);
+    try {
+      const list = await listOpenAiModels();
+      setGptModels(list);
+      if (!list.length) setStatus({ ok: false, msg: 'No chat models found for this key.' });
+      else if (!ai.openaiModel || !list.includes(ai.openaiModel)) update({ openaiModel: list[0] });
+    } catch (e) {
+      setStatus({ ok: false, msg: e instanceof AiCoachError ? e.message : 'Couldn’t load models.' });
+    } finally {
+      setLoadingModels(false);
+    }
+  }
+
+  useEffect(() => {
+    if (provider === 'openai' && keys.openai && gptModels === null) loadGptModels();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [provider, keys.openai]);
 
   async function test() {
     setTesting(true);
     setStatus(null);
     try {
-      await testAiKey(ai.model);
+      await testAiKey({ provider, model });
       setStatus({ ok: true, msg: 'Key works — the AI coach is ready.' });
     } catch (e) {
       setStatus({ ok: false, msg: e instanceof AiCoachError ? e.message : 'Test failed.' });
@@ -176,22 +202,41 @@ function AiCoachSettings() {
 
   return (
     <div className="card settings">
-      <div className="card-title">✨ AI coach (Claude)</div>
+      <div className="card-title">✨ AI coach</div>
       <p className="muted small">
-        In training, practice and sparring games, Claude explains each move in plain English: what it does, whether it was good or bad, and how it may affect the game.
-        Stockfish still decides the verdict; Claude only explains it, and any comment that mentions a move outside the engine’s analysis is hidden.
+        In training, practice and sparring games, an AI explains each move in plain English: what it does, whether it was good or bad, and how it may affect the game.
+        Stockfish still decides the verdict; the AI only explains it, and any comment that mentions a move outside the engine’s analysis is hidden.
       </p>
       <Toggle label="Turn on the AI coach" on={ai.enabled} set={(v) => update({ enabled: v })} />
       <div className="form-row">
-        <label>Anthropic API key</label>
+        <label>Provider</label>
+        <div className="seg">
+          {AI_PROVIDERS.map((p) => (
+            <button
+              key={p.id}
+              className={provider === p.id ? 'on' : ''}
+              onClick={() => {
+                update({ provider: p.id });
+                setStatus(null);
+                setKeyDraft('');
+              }}
+            >
+              {p.name}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="form-row">
+        <label>{provider === 'openai' ? 'OpenAI' : 'Anthropic'} API key</label>
         {hasKey ? (
           <div className="row gap">
             <span className="chip chip-mint">Saved in this browser</span>
             <button
               className="btn sm danger"
               onClick={() => {
-                setApiKey('');
-                setHasKey(false);
+                setApiKey(provider, '');
+                setKeys({ ...keys, [provider]: false });
+                if (provider === 'openai') setGptModels(null);
                 setStatus(null);
               }}
             >
@@ -200,14 +245,14 @@ function AiCoachSettings() {
           </div>
         ) : (
           <div className="row gap">
-            <input type="password" placeholder="sk-ant-…" value={keyDraft} onChange={(e) => setKeyDraft(e.target.value)} autoComplete="off" spellCheck={false} />
+            <input type="password" placeholder={prov.keyHint} value={keyDraft} onChange={(e) => setKeyDraft(e.target.value)} autoComplete="off" spellCheck={false} />
             <button
               className="btn sm btn-primary"
               disabled={!keyDraft.trim()}
               onClick={() => {
-                setApiKey(keyDraft);
+                setApiKey(provider, keyDraft);
                 setKeyDraft('');
-                setHasKey(true);
+                setKeys({ ...keys, [provider]: true });
                 if (!ai.enabled) update({ enabled: true });
               }}
             >
@@ -217,23 +262,52 @@ function AiCoachSettings() {
         )}
       </div>
       <p className="muted small">
-        Get a key at console.anthropic.com. It is stored only in this browser (not in backups) and sent only to the Anthropic API. Usage is billed to your Anthropic
-        account. Don’t save it on a shared computer.
+        Get a key at {prov.console}. It is stored only in this browser (not in backups) and sent only to {provider === 'openai' ? 'OpenAI' : 'Anthropic'}. Usage is billed to
+        your account there. Don’t save it on a shared computer.
       </p>
-      <div className="theme-picker">
-        <label className="muted small">Model</label>
-        <div className="theme-grid">
-          {AI_MODELS.map((m) => (
-            <div key={m.id} className={`theme-card ${ai.model === m.id ? 'on' : ''}`} onClick={() => update({ model: m.id })}>
-              <div className="row gap" style={{ justifyContent: 'space-between' }}>
-                <b>{m.name}</b>
-                {ai.model === m.id && <span className="chip chip-mint">Selected</span>}
+
+      {provider === 'anthropic' ? (
+        <div className="theme-picker">
+          <label className="muted small">Model</label>
+          <div className="theme-grid">
+            {AI_MODELS.map((m) => (
+              <div key={m.id} className={`theme-card ${ai.model === m.id ? 'on' : ''}`} onClick={() => update({ model: m.id })}>
+                <div className="row gap" style={{ justifyContent: 'space-between' }}>
+                  <b>{m.name}</b>
+                  {ai.model === m.id && <span className="chip chip-mint">Selected</span>}
+                </div>
+                <span className="muted small">{m.note}</span>
               </div>
-              <span className="muted small">{m.note}</span>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="form-row">
+          <label>GPT model</label>
+          {hasKey ? (
+            <div className="row gap">
+              {gptModels && gptModels.length > 0 ? (
+                <select className="select" value={ai.openaiModel ?? ''} onChange={(e) => update({ openaiModel: e.target.value })}>
+                  {gptModels.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <span className="muted small">{loadingModels ? 'Loading models…' : 'No models loaded'}</span>
+              )}
+              <button className="btn sm" disabled={loadingModels} onClick={loadGptModels}>
+                ↻ Refresh
+              </button>
+            </div>
+          ) : (
+            <span className="muted small">Save your OpenAI key to load the models it can use.</span>
+          )}
+        </div>
+      )}
+      {provider === 'openai' && <p className="muted small">The list shows the chat models your key can use, newest first. Larger models explain better; “mini”/“nano” models cost less.</p>}
+
       <div className="form-row">
         <label>Comment on</label>
         <div className="seg">
@@ -247,7 +321,7 @@ function AiCoachSettings() {
       </div>
       <p className="muted small">“Key moves only” comments automatically on great moves and mistakes; other moves get an “Ask the AI coach” button.</p>
       <div className="row gap">
-        <button className="btn sm" disabled={!hasKey || testing} onClick={test}>
+        <button className="btn sm" disabled={!hasKey || testing || !model} onClick={test}>
           {testing ? 'Testing…' : 'Test key & model'}
         </button>
         {status && <span className={status.ok ? 'mint small' : 'red small'}>{status.msg}</span>}
